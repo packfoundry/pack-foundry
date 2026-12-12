@@ -1,0 +1,110 @@
+{
+  "bedrock": [
+    {
+      "value": "26.70",
+      "label": "26.70",
+      "format": [
+        1,
+        26,
+        70
+      ]
+    },
+    {
+      "value": "26.60",
+      "label": "26.60",
+      "format": [
+        1,
+        26,
+        60
+      ]
+    },
+    {
+      "value": "26.30",
+      "label": "26.30",
+      "format": [
+        1,
+        26,
+        30
+      ]
+    },
+    {
+      "value": "1.21.x",
+      "label": "1.21.x",
+      "format": [
+        1,
+        21,
+        0
+      ]
+    }
+  ],
+  "java": [
+    {
+      "value": "26.4",
+      "label": "26.4",
+      "format": [
+        129,
+        0
+      ],
+      "resource_format": [
+        104,
+        0
+      ]
+    },
+    {
+      "value": "26.3",
+      "label": "26.3",
+      "format": [
+        121,
+        0
+      ],
+      "resource_format": [
+        97,
+        1
+      ]
+    },
+    {
+      "value": "26.2",
+      "label": "26.2",
+      "format": [
+        107,
+        1
+      ],
+      "resource_format": [
+        88,
+        0
+      ]
+    },
+    {
+      "value": "26.1",
+      "label": "26.1",
+      "format": [
+        101,
+        1
+      ],
+      "resource_format": [
+        84,
+        0
+      ]
+    },
+    {
+      "value": "1.21.4",
+      "label": "1.21.4",
+      "format": [
+        61
+      ],
+      "resource_format": [
+        46
+      ]
+    },
+    {
+      "value": "1.21/1.21.1",
+      "label": "1.21 / 1.21.1",
+      "format": [
+        48
+      ],
+      "resource_format": [
+        34
+      ]
+    }
+  ]
+}
