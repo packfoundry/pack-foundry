@@ -8,10 +8,11 @@ Serve the repository directory with any static HTTPS host. For local testing use
 
 ## Scope
 
-Bedrock: custom blocks, lamps and gems; up to six supported entries per pack. Java: cosmetic crosshair/hotbar or shapeless crafting with a supported list of existing items. The gallery is a curated set of sample templates generated on demand for the selected edition and version. It does not host user uploads or distribute other creators' files. No server permission or gameplay test is implied. Use a fresh test world when you try a generated pack.
+Bedrock: custom blocks, lamps, gems, tokens and charms (up to six entries), or a separate shapeless recipe. Java: cosmetic crosshair, hotbar and first-person sword packs, or a shapeless recipe. Recipes in both editions use supported existing items only. The gallery is a curated set of sample templates generated on demand for the selected edition and version. It does not host user uploads or distribute other creators' files. No server permission or gameplay test is implied. Use a fresh test world when you try a generated pack.
 
 ## Compatibility references
 
 - Bedrock packaging: https://learn.microsoft.com/en-us/minecraft/creator/documents/minecraftfileextensions?view=minecraft-bedrock-stable
+- Bedrock shapeless recipes: https://learn.microsoft.com/en-us/minecraft/creator/reference/content/recipereference/examples/recipedefinitions/recipe_shapeless?view=minecraft-bedrock-stable
 - Java release records: https://feedback.minecraft.net/hc/en-us/sections/360001186971-Release-Changelogs
 - Java resource/data pack metadata: https://minecraft.wiki/w/Pack.mcmeta
