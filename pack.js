@@ -19,45 +19,60 @@ const selectionColor=spec=>{
  const rgb=base.slice(1).match(/../g).map(c=>Math.round(parseInt(c,16)*(1-mix[1])+mix[0]*mix[1]));
  return '#'+rgb.map(c=>c.toString(16).padStart(2,'0')).join('');
 };
-async function hudAssets(cross,bar){
- const files={},options=[];
- if(cross)options.push(['crosshair',15,15,g=>{
-  const reach=cross.small?2:4, radius=cross.small?0:1, dark='#182320';
-  if(cross.outlined){g.fillStyle=dark;if(cross.dot)g.fillRect(6-radius,6-radius,3+radius*2,3+radius*2);else{g.fillRect(6-reach,6,3+reach*2,3);g.fillRect(6,6-reach,3,3+reach*2);}}
+function crosshairPainter(cross){
+ return g=>{
+  const dark='#182320', w=cross.thick?3:1, c=cross.thick?6:7, reach=cross.small?2:cross.big?5:4, radius=cross.small?0:cross.big?2:1;
+  const bar=(x,y,bw,bh,dx)=>g.fillRect(x-dx,y-dx,bw+2*dx,bh+2*dx);
+  if(cross.backing&&!cross.outlined){g.fillStyle=dark;g.fillRect(5,5,5,5);}
+  const segs=cross.dot?[]:cross.hollow?[[7-reach,c,reach-1,w],[9,c,reach-1,w],[c,7-reach,w,reach-1],[c,9,w,reach-1]]:[[7-reach,c,2*reach+1,w],[c,7-reach,w,2*reach+1]];
+  if(cross.outlined){g.fillStyle=dark;if(cross.dot)g.fillRect(6-radius,6-radius,3+radius*2,3+radius*2);else for(const [x,y,bw,bh] of segs)bar(x,y,bw,bh,1);}
   g.fillStyle=selectionColor(cross);
   if(cross.dot)g.fillRect(7-radius,7-radius,1+radius*2,1+radius*2);
-  else{g.fillRect(7-reach,7,1+reach*2,1);g.fillRect(7,7-reach,1,1+reach*2);}
- }]);
+  else for(const [x,y,bw,bh] of segs)bar(x,y,bw,bh,0);
+ };
+}
+function crossSummary(cross){
+ const tags=[cross.small?'small':null,cross.big?'big':null,cross.thick?'thick':null,cross.hollow?'hollow':null,cross.dot?'dot':null,cross.outlined?'outlined':null].filter(Boolean);
+ return 'Crosshair'+(tags.length?' ('+tags.join(', ')+')':'');
+}
+async function hudAssets(cross,bar){
+ const files={},options=[];
+ if(cross)options.push(['crosshair',15,15,crosshairPainter(cross)]);
  if(bar)options.push(['hotbar',182,22,g=>{g.fillStyle=bar.high?'#0c1310':'#122019b8';g.fillRect(0,0,182,22);g.strokeStyle=bar.outlined?selectionColor(bar):bar.high?'#abc2b0':'#536d59';g.strokeRect(.5,.5,181,21);for(let i=1;i<9;i++)g.strokeRect(i*20+.5,3,.1,16);}],['hotbar_selection',24,23,g=>{g.strokeStyle=selectionColor(bar);g.strokeRect(1.5,1.5,21,20);}]);
  for(const [name,w,h,fn] of options)files['assets/minecraft/textures/gui/sprites/hud/'+name+'.png']=await draw(w,h,fn);
  return files;
 }
 async function hud(profile,idea,contentsOnly=false){const cross=/\b(crosshair|reticle|hud)\b/i.test(idea),bar=/\b(hotbar|hud)\b/i.test(idea);if(/\b(scoreboard|menus?|hide|disable|remove|recipe|craft)\b/i.test(idea))throw new Error('Menus and server information are not supported.');const color=col(idea), solid=/\b(?:high[- ]contrast|more contrast|better contrast)\b/i.test(idea);const result={'pack.mcmeta':meta('Pack Foundry cosmetic HUD',profile.resource_format)};
- const options=[];if(cross)options.push(['crosshair',15,15,(g)=>{g.fillStyle='#182320';g.fillRect(5,5,5,5);g.fillStyle=color;if(/\bdot\b/i.test(idea))g.fillRect(6,6,3,3);else{g.fillRect(3,7,9,1);g.fillRect(7,3,1,9)}}]);
+ const hex=col(idea), cname=Object.keys(COLORS).find(k=>COLORS[k]===hex)??'teal';
+ const spec={color:cname,backing:true,dot:/\bdot\b/i.test(idea),small:/\b(?:small|smaller)\b/i.test(idea),big:/\b(?:big|bigger|large|larger)\b/i.test(idea),thick:/\b(?:thick|thicker|bold)\b/i.test(idea),hollow:/\bhollow\b/i.test(idea),outlined:/\boutline(?:d)?\b/i.test(idea)};
+ const options=[];if(cross)options.push(['crosshair',15,15,crosshairPainter(spec)]);
  if(bar){options.push(['hotbar',182,22,(g)=>{g.fillStyle=solid?'#0c1310':'#122019b8';g.fillRect(0,0,182,22);g.strokeStyle=solid?'#abc2b0':'#536d59';g.strokeRect(.5,.5,181,21);for(let i=1;i<9;i++)g.fillRect(i*20,3,1,16);for(let i=1;i<9;i++)g.strokeRect(i*20+.5,3,.1,16)}],['hotbar_selection',24,23,(g)=>{g.strokeStyle=color;g.strokeRect(1.5,1.5,21,20)}]);}
  for(const [name,w,h,fn] of options)result['assets/minecraft/textures/gui/sprites/hud/'+name+'.png']=await draw(w,h,fn);
  if(contentsOnly)return Object.fromEntries(Object.entries(result).filter(([name])=>name!=='pack.mcmeta'));
- return {file:'cosmetic-hud-'+slug(profile.value)+'.zip',data:zip(result),kind:'Java resource pack',summary:[cross?'Crosshair':null,bar?'Hotbar and selected-slot outline':null].filter(Boolean)};
+ return {file:'cosmetic-hud-'+slug(profile.value)+'.zip',data:zip(result),kind:'Java resource pack',summary:[cross?crossSummary(spec):null,bar?'Hotbar and selected-slot outline':null].filter(Boolean)};
 }
 async function cosmeticMix(profile,{cross,bar,tiers}){
  const assets=await hudAssets(cross,bar);
  const swords=tiers.length?Object.assign({},...tiers.map(t=>smallerSwords(profile,t?'Smaller '+t+' sword in first person':'Smaller swords in first person',true))):{};
- const summary=[cross?(cross.small?'Crosshair (small)':'Crosshair'):null,bar?'Hotbar and selected-slot outline':null,tiers.length?(!tiers[0]?'Six vanilla swords, smaller in first person':tiers.map(title).join(' + ')+' sword'+(tiers.length>1?'s':'')+', smaller in first person'):null].filter(Boolean);
+ const summary=[cross?crossSummary(cross):null,bar?'Hotbar and selected-slot outline':null,tiers.length?(!tiers[0]?'Six vanilla swords, smaller in first person':tiers.map(title).join(' + ')+' sword'+(tiers.length>1?'s':'')+', smaller in first person'):null].filter(Boolean);
  return {file:(tiers.length?'combat-cosmetics-':'cosmetic-hud-')+slug(profile.value)+'.zip',kind:'Java resource pack',summary,data:zip({'pack.mcmeta':meta('Pack Foundry cosmetic pack',profile.resource_format),...assets,...swords})};
 }
 const ITEMS=['enchanted golden apple','iron ingot','gold ingot','gold block','copper ingot','netherite ingot','amethyst shard','diamond sword','name tag','diamond','saddle','leather','sugar cane','sugar','apple','carrot','bread','wheat','emerald','coal','flint','stick','paper','string','glass','stone','dirt','sand','torch','quartz','obsidian','cobblestone','redstone','egg','bone','campfire','ladder','charcoal','oak log','oak planks','pumpkin','pumpkin pie','beetroot','beetroot soup','bowl','honey bottle'];
-const commonPlurals={apples:'apple',beetroots:'beetroot',bones:'bone',bowls:'bowl',campfires:'campfire',carrots:'carrot',diamonds:'diamond',eggs:'egg',emeralds:'emerald',ladders:'ladder',saddles:'saddle','oak logs':'oak log','name tags':'name tag','pumpkins':'pumpkin','pumpkin pies':'pumpkin pie',sticks:'stick',torches:'torch','honey bottles':'honey bottle','iron ingots':'iron ingot','gold ingots':'gold ingot'};
+const commonPlurals={apples:'apple',beetroots:'beetroot',bones:'bone',bowls:'bowl',campfires:'campfire',carrots:'carrot',diamonds:'diamond',eggs:'egg',emeralds:'emerald',ladders:'ladder',saddles:'saddle','oak logs':'oak log','name tags':'name tag','pumpkins':'pumpkin','pumpkin pies':'pumpkin pie',sticks:'stick',torches:'torch','honey bottles':'honey bottle','iron ingots':'iron ingot','gold ingots':'gold ingot',wheats:'wheat',sugarcanes:'sugar cane',sugarcane:'sugar cane','oak plank':'oak planks'};
+const numberWords={one:1,two:2,three:3,four:4,five:5,six:6,seven:7,eight:8,nine:9};
+const countToken=s=>/^\d+$/.test(s)?Number(s):numberWords[s.toLowerCase()];
 function item(s){const str=s.trim().replace(/^an? /,'').replace(/^minecraft:/,'').replaceAll('_',' ');const name=Object.hasOwn(commonPlurals,str)?commonPlurals[str]:str;return ITEMS.includes(name)?NS+slug(name):null;}
 const displayItem=id=>id.split(':')[1].replaceAll('_',' ');
 function recipeSpec(idea){
  const spec=idea.toLowerCase().trim().replace(/[.!?]+$/,'').match(/^(?:make |add )?(?:a )?(?:crafting )?recipe for (.+?) (?:from|using|with) (.+)$/);
  if(!spec)throw new Error('That crafting recipe cannot be built as written.');
- const result=spec[1].match(/^(?:(\d+)\s+)?(.+)$/), count=result[1]?Number(result[1]):1, out=item(result[2]);
+ const result=spec[1].match(/^(?:(\d+|one|two|three|four|five|six|seven|eight|nine)\s+)?(.+)$/i), count=result[1]?countToken(result[1]):1, out=item(result[2]);
  if(!out)throw new Error('That recipe uses an unsupported output.');
  const max=/:(?:diamond_sword|saddle|beetroot_soup)$/.test(out)?1:out==='minecraft:honey_bottle'?16:64;
  if(!Number.isInteger(count)||count<1||count>max)throw new Error('That recipe output amount is outside its stack limit.');
- const materials=spec[2].split(/\s*,\s*(?:and\s+)?|\s+and\s+|\s*\+\s*/).map(s=>s.trim()).flatMap(w=>{const m=w.match(/^(\d+)\s+(.+)$/);const n=m?Number(m[1]):1,id=item(m?m[2]:w);if(!id||n<1||n>9)throw new Error('A recipe ingredient or its amount is unsupported.');return Array(n).fill(id);});
+ const materials=spec[2].split(/\s*,\s*(?:and\s+)?|\s+and\s+|\s*\+\s*/).map(s=>s.trim()).flatMap(w=>{const m=w.match(/^(\d+|one|two|three|four|five|six|seven|eight|nine)\s+(.+)$/i);const n=m?countToken(m[1]):1,id=item(m?m[2]:w);if(!id||n<1||n>9)throw new Error('A recipe ingredient or its amount is unsupported.');return Array(n).fill(id);});
  if(!materials.length||materials.length>9)throw new Error('Shapeless recipes support one to nine ingredients.');
+ if(materials.includes(out))throw new Error('A recipe cannot craft an item from itself.');
  return {out,count,materials,name:out.split(':')[1]};
 }
 function recipeKey({out,count,materials}){
