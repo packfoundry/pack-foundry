@@ -60,7 +60,14 @@ function recipeSpec(idea){
  if(!materials.length||materials.length>9)throw new Error('Shapeless recipes support one to nine ingredients.');
  return {out,count,materials,name:out.split(':')[1]};
 }
-function javaRecipeFiles(profile,{out,count,materials,name}){
+function recipeKey({out,count,materials}){
+ const counts=new Map();for(const id of materials)counts.set(id,(counts.get(id)??0)+1);
+ const parts=[...counts].sort(([a],[b])=>a<b?-1:1).map(([id,n])=>(n===1?'':n+'_')+id.split(':')[1]);
+ const name=out.split(':')[1]+(count===1?'':'_x'+count)+'_from_'+parts.join('_and_');
+ return name.length<=48?name:name.slice(0,39)+'_'+crc(enc.encode(name)).toString(36);
+}
+function javaRecipeFiles(profile,spec){
+ const {out,count,materials}=spec,name=recipeKey(spec);
  const format=profile.format[0],ingredients=format>=57?materials:materials.map(item=>({item}));
  const key='packfoundry:'+name;
  const recipe={type:'minecraft:crafting_shapeless',...(format<107?{category:'misc'}:{}),ingredients,result:{id:out,count}};
@@ -72,7 +79,7 @@ function labelRecipe({out,count,materials}){
  return 'Recipe for '+(count===1?'':count+' × ')+title(displayItem(out))+' using '+[...counts].map(([id,n])=>(n===1?'':n+' × ')+displayItem(id)).join(' + ');
 }
 function recipePack(edition,profile,ideas,opts={}){
- const specs=ideas.map(recipeSpec),names=specs.map(s=>s.name),seen=new Set(),single=specs.length===1,tag=opts.tag??(single?'recipe-'+names[0]:'custom-recipes'),label=opts.label??(single?'Recipe for '+title(displayItem(specs[0].out)):'Pack Foundry Custom Recipes');
+ const specs=ideas.map(recipeSpec),names=specs.map(s=>s.name),seen=new Set(),single=specs.length===1,tag=opts.tag??(single?'recipe-'+recipeKey(specs[0]):'custom-recipes'),label=opts.label??(single?'Recipe for '+title(displayItem(specs[0].out)):'Pack Foundry Custom Recipes');
  for(const spec of specs){const k=[...spec.materials].sort().join(' ');if(seen.has(k))throw new Error('Two recipes use the same ingredients.');seen.add(k);}
  const totals=new Map();for(const n of names)totals.set(n,(totals.get(n)??0)+1);
  const instances=new Map();for(const spec of specs){const n=spec.name;if(totals.get(n)>1){const next=(instances.get(n)??0)+1;instances.set(n,next);spec.name=n+'_'+next;}}
