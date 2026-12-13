@@ -45,33 +45,47 @@ async function cosmeticMix(profile,{cross,bar,tiers}){
  const summary=[cross?(cross.small?'Crosshair (small)':'Crosshair'):null,bar?'Hotbar and selected-slot outline':null,tiers.length?(!tiers[0]?'Six vanilla swords, smaller in first person':tiers.map(title).join(' + ')+' sword'+(tiers.length>1?'s':'')+', smaller in first person'):null].filter(Boolean);
  return {file:(tiers.length?'combat-cosmetics-':'cosmetic-hud-')+slug(profile.value)+'.zip',kind:'Java resource pack',summary,data:zip({'pack.mcmeta':meta('Pack Foundry cosmetic pack',profile.resource_format),...assets,...swords})};
 }
-const ITEMS=['enchanted golden apple','iron ingot','gold ingot','gold block','copper ingot','netherite ingot','amethyst shard','diamond sword','name tag','diamond','saddle','leather','sugar cane','sugar','apple','carrot','bread','wheat','emerald','coal','flint','stick','paper','string','glass','stone','dirt','sand','torch','quartz','obsidian','cobblestone','redstone','egg','bone'];
-function item(s){const str=s.trim().replace(/^an? /,'').replace(/^minecraft:/,'').replaceAll('_',' ');return ITEMS.includes(str)?NS+slug(str):null;}
+const ITEMS=['enchanted golden apple','iron ingot','gold ingot','gold block','copper ingot','netherite ingot','amethyst shard','diamond sword','name tag','diamond','saddle','leather','sugar cane','sugar','apple','carrot','bread','wheat','emerald','coal','flint','stick','paper','string','glass','stone','dirt','sand','torch','quartz','obsidian','cobblestone','redstone','egg','bone','campfire','ladder','charcoal','oak log','oak planks','pumpkin','pumpkin pie','beetroot','beetroot soup','bowl','honey bottle'];
+const commonPlurals={apples:'apple',beetroots:'beetroot',bones:'bone',bowls:'bowl',campfires:'campfire',carrots:'carrot',diamonds:'diamond',eggs:'egg',emeralds:'emerald',ladders:'ladder',saddles:'saddle','oak logs':'oak log','name tags':'name tag','pumpkins':'pumpkin','pumpkin pies':'pumpkin pie',sticks:'stick',torches:'torch','honey bottles':'honey bottle','iron ingots':'iron ingot','gold ingots':'gold ingot'};
+function item(s){const str=s.trim().replace(/^an? /,'').replace(/^minecraft:/,'').replaceAll('_',' ');const name=Object.hasOwn(commonPlurals,str)?commonPlurals[str]:str;return ITEMS.includes(name)?NS+slug(name):null;}
+const displayItem=id=>id.split(':')[1].replaceAll('_',' ');
 function recipeSpec(idea){
  const spec=idea.toLowerCase().trim().replace(/[.!?]+$/,'').match(/^(?:make |add )?(?:a )?(?:crafting )?recipe for (.+?) (?:from|using|with) (.+)$/);
  if(!spec)throw new Error('That crafting recipe cannot be built as written.');
- const out=item(spec[1]);
+ const result=spec[1].match(/^(?:(\d+)\s+)?(.+)$/), count=result[1]?Number(result[1]):1, out=item(result[2]);
  if(!out)throw new Error('That recipe uses an unsupported output.');
- const materials=spec[2].split(/\s+and\s+|\s*,\s*/).map(s=>s.trim()).filter(Boolean).flatMap(w=>{const m=w.match(/^(\d+)\s+(.+)$/);const n=m?Number(m[1]):1,id=item(m?m[2]:w);if(!id||n<1||n>9)throw new Error('A recipe ingredient or its amount is unsupported.');return Array(n).fill(id);});
+ const max=/:(?:diamond_sword|saddle|beetroot_soup)$/.test(out)?1:out==='minecraft:honey_bottle'?16:64;
+ if(!Number.isInteger(count)||count<1||count>max)throw new Error('That recipe output amount is outside its stack limit.');
+ const materials=spec[2].split(/\s*,\s*(?:and\s+)?|\s+and\s+|\s*\+\s*/).map(s=>s.trim()).flatMap(w=>{const m=w.match(/^(\d+)\s+(.+)$/);const n=m?Number(m[1]):1,id=item(m?m[2]:w);if(!id||n<1||n>9)throw new Error('A recipe ingredient or its amount is unsupported.');return Array(n).fill(id);});
  if(!materials.length||materials.length>9)throw new Error('Shapeless recipes support one to nine ingredients.');
- return {out,materials,name:out.split(':')[1]};
+ return {out,count,materials,name:out.split(':')[1]};
 }
-function javaRecipeFiles(profile,{out,materials,name}){
+function javaRecipeFiles(profile,{out,count,materials,name}){
  const format=profile.format[0],ingredients=format>=57?materials:materials.map(item=>({item}));
  const key='packfoundry:'+name;
- const recipe={type:'minecraft:crafting_shapeless',...(format<107?{category:'misc'}:{}),ingredients,result:{id:out,count:1}};
+ const recipe={type:'minecraft:crafting_shapeless',...(format<107?{category:'misc'}:{}),ingredients,result:{id:out,count}};
  const unlock={parent:'minecraft:recipes/root',criteria:{has_ingredient:{trigger:'minecraft:inventory_changed',conditions:{items:[{items:materials[0]}]}}},rewards:{recipes:[key]}};
  return {['data/packfoundry/recipe/'+name+'.json']:json(recipe),['data/packfoundry/advancement/recipes/'+name+'.json']:json(unlock)};
 }
-function recipe(profile,idea){
- const spec=recipeSpec(idea),{materials,name}=spec;
- return {file:'recipe-'+name+'-'+slug(profile.value)+'.zip',kind:'Java data pack',summary:['Recipe for '+title(name.replaceAll('_',' '))+' using '+materials.map(x=>x.split(':')[1].replaceAll('_',' ')).join(' + ')],data:zip({'pack.mcmeta':meta('Pack Foundry recipe pack',profile.format),...javaRecipeFiles(profile,spec)})};
+function labelRecipe({out,count,materials}){
+ const counts=new Map();for(const id of materials)counts.set(id,(counts.get(id)??0)+1);
+ return 'Recipe for '+(count===1?'':count+' × ')+title(displayItem(out))+' using '+[...counts].map(([id,n])=>(n===1?'':n+' × ')+displayItem(id)).join(' + ');
 }
-function bedrockRecipe(profile,idea){
- const {out,materials,name}=recipeSpec(idea),label='Recipe for '+title(name.replaceAll('_',' '));
- const ns='pf'+crypto.randomUUID().replaceAll('-','').slice(0,8),r=manifest('Pack Foundry Recipe Resources',profile.format,'resources');
- const b={'manifest.json':json(manifest(label,profile.format,'data',[{uuid:r.header.uuid,version:[1,0,0]}])),['recipes/'+name+'.json']:json({format_version:'1.21.0','minecraft:recipe_shapeless':{description:{identifier:ns+':'+name},tags:['crafting_table'],ingredients:materials.map(item=>({item})),result:{item:out,count:1},unlock:[{item:materials[0]}]}})};
- return {file:'recipe-'+name+'-'+slug(profile.value)+'.mcaddon',kind:'Bedrock add-on',summary:[label+' using '+materials.map(x=>x.split(':')[1].replaceAll('_',' ')).join(' + ')],data:zip({'behavior.mcpack':zip(b),'resources.mcpack':zip({'manifest.json':json(r)})})};
+function recipePack(edition,profile,ideas,opts={}){
+ const specs=ideas.map(recipeSpec),names=specs.map(s=>s.name),seen=new Set(),single=specs.length===1,tag=opts.tag??(single?'recipe-'+names[0]:'custom-recipes'),label=opts.label??(single?'Recipe for '+title(displayItem(specs[0].out)):'Pack Foundry Custom Recipes');
+ for(const spec of specs){const k=[...spec.materials].sort().join(' ');if(seen.has(k))throw new Error('Two recipes use the same ingredients.');seen.add(k);}
+ const totals=new Map();for(const n of names)totals.set(n,(totals.get(n)??0)+1);
+ const instances=new Map();for(const spec of specs){const n=spec.name;if(totals.get(n)>1){const next=(instances.get(n)??0)+1;instances.set(n,next);spec.name=n+'_'+next;}}
+ const summary=opts.summary??specs.map(labelRecipe);
+ if(edition==='java'){
+  const files={'pack.mcmeta':meta(label,profile.format)};
+  for(const spec of specs)Object.assign(files,javaRecipeFiles(profile,spec));
+  return {file:tag+'-'+slug(profile.value)+'.zip',kind:'Java data pack',summary,data:zip(files)};
+ }
+ const ns='pf'+crypto.randomUUID().replaceAll('-','').slice(0,8),r=manifest(label+' Resources',profile.format,'resources');
+ const b={'manifest.json':json(manifest(label,profile.format,'data',[{uuid:r.header.uuid,version:[1,0,0]}]))};
+ for(const {out,count,materials,name} of specs)b['recipes/'+name+'.json']=json({format_version:'1.21.0','minecraft:recipe_shapeless':{description:{identifier:ns+':'+name},tags:['crafting_table'],ingredients:materials.map(item=>({item:item})),result:{item:out,count},unlock:[{item:materials[0]}]}});
+ return {file:tag+'-'+slug(profile.value)+'.mcaddon',kind:'Bedrock add-on',summary,data:zip({'behavior.mcpack':zip(b),'resources.mcpack':zip({'manifest.json':json(r)})})};
 }
 function manifest(name,format,type,dependencies){return {format_version:2,header:{name,description:'Pack Foundry add-on',uuid:crypto.randomUUID(),version:[1,0,0],min_engine_version:format},modules:[{type,version:[1,0,0],uuid:crypto.randomUUID()}],...(dependencies?{dependencies}: {})};}
 async function bedrock(profile,idea){const clauses=idea.trim().replace(/[.!?]+$/,'').split(/(?:\s*,\s*(?:and\s+)?|\s+and\s+)(?=(?:[^"]*"[^"]*")*[^"]*$)/i);if(clauses.length>6)throw new Error('Build up to six entries in one Bedrock pack.');const namespace='pf'+crypto.randomUUID().replaceAll('-','').slice(0,8);const rp={},bp={},it={},bt={},names=[],usedIds=new Set(),langs=[];for(const raw of clauses){const c=raw.toLowerCase();const m=raw.match(/^(?:(?:make|add|build)\s+)?(?:an?\s+)?([a-z ]{0,32}?)\b(block|gem|lamp|lantern|charm|token)\b(?: +(?:named|called) +(?:"([a-z][a-z0-9 _-]{0,28})"|([a-z][a-z0-9_-]{0,20})))?(?:(?: that glows)|(?: with (\d+) light(?: level)?))?$/i);if(!m)throw new Error('That decorative entry cannot be built as written.');const type=m[2].toLowerCase(),isItem=['gem','charm','token'].includes(type),color=col(m[1]),customName=m[3]||m[4],name=customName?title(customName.trim().replace(/\s+/g,' ')):title((m[1]+' '+m[2]).trim().replace(/\s+/g,' ')),id=slug(name);if(usedIds.has(id))throw new Error('Two entries would have the same item or block ID.');usedIds.add(id);const light=m[5]!==undefined?Number(m[5]):((type==='lamp'||type==='lantern'||/\bglowing\b/.test(m[1])||/ that glows$/.test(c))?15:0);if(light>15||light<0||isItem&&light)throw new Error('Blocks support light levels from 0 to 15. Decorative items do not emit light.');names.push(name);const ident=namespace+':'+id;const p='textures/'+(isItem?'items':'blocks')+'/'+namespace+'_'+id;const key=namespace+'_'+id; (isItem?it:bt)[key]={textures:p};rp[p+'.png']=await draw(16,16,(g,w,h)=>{g.fillStyle=color;if(isItem){if(type==='charm'){g.fillRect(6,2,4,3);g.fillRect(4,6,8,8);g.fillStyle='#ffffff80';g.fillRect(6,8,3,3);return;}if(type==='token'){g.fillRect(4,3,8,10);g.fillRect(3,5,10,6);g.fillStyle='#ffffff80';g.fillRect(5,5,5,1);return;}g.beginPath();g.moveTo(8,1);g.lineTo(14,6);g.lineTo(8,15);g.lineTo(2,6);g.closePath();g.fill();g.fillStyle='#ffffff6b';g.fillRect(5,5,2,2);}else{g.fillRect(0,0,w,h);g.fillStyle='#00000039';g.fillRect(0,12,16,4);g.fillRect(13,0,3,16);g.fillStyle='#ffffff47';g.fillRect(2,2,11,2);if(light){g.fillStyle='#fff5ba';g.fillRect(5,5,6,6);}}});
@@ -88,23 +102,16 @@ function smallerSwords(profile,idea,contentsOnly=false){
  if(contentsOnly)return Object.fromEntries(Object.entries(entries).filter(([name])=>name!=='pack.mcmeta'));
  return {file:'smaller-'+(hit[1]?hit[1]+'-sword':'swords')+'-'+slug(profile.value)+'.zip',data:zip(entries),kind:'Java resource pack',summary:[hit[1]?title(hit[1])+' sword, smaller in first person':'Six vanilla swords, smaller in first person']};
 }
-function craftingKit(ed,profile){
- const recipes=[recipeSpec('Recipe for torch using flint and stick'),recipeSpec('Recipe for bread using 2 wheat'),recipeSpec('Recipe for name tag using paper and string')];
- const summary=['three shapeless recipes: flint + stick torch, two-wheat bread, paper + string name tag'];
- if(ed==='java'){
-  const files={'pack.mcmeta':meta('Pack Foundry crafting kit',profile.format)};
-  for(const spec of recipes)Object.assign(files,javaRecipeFiles(profile,spec));
-  return {file:'crafting-kit-'+slug(profile.value)+'.zip',kind:'Java data pack',summary,data:zip(files)};
- }
- const ns='pf'+crypto.randomUUID().replaceAll('-','').slice(0,8),r=manifest('Pack Foundry Crafting Kit Resources',profile.format,'resources');
- const b={'manifest.json':json(manifest('Pack Foundry Crafting Kit',profile.format,'data',[{uuid:r.header.uuid,version:[1,0,0]}]))};
- for(const {out,materials,name} of recipes)b['recipes/'+name+'.json']=json({format_version:'1.21.0','minecraft:recipe_shapeless':{description:{identifier:ns+':'+name},tags:['crafting_table'],ingredients:materials.map(item=>({item})),result:{item:out,count:1},unlock:[{item:materials[0]}]}});
- return {file:'crafting-kit-'+slug(profile.value)+'.mcaddon',kind:'Bedrock add-on',summary,data:zip({'behavior.mcpack':zip(b),'resources.mcpack':zip({'manifest.json':json(r)})})};
-}
+const kits={
+ 'Starter crafting kit':{tag:'crafting-kit',label:'Pack Foundry Crafting Kit',recipes:['Recipe for torch using flint and stick','Recipe for bread using 2 wheat','Recipe for name tag using paper and string'],summary:['three shapeless recipes: flint + stick torch, two-wheat bread, paper + string name tag']},
+ 'Exploration crafting kit':{tag:'exploration-kit',label:'Pack Foundry Exploration Kit',recipes:['Recipe for 4 torches using flint and stick','Recipe for campfire using torch and 2 oak planks','Recipe for 3 ladders using 4 sticks'],summary:['three shapeless recipes: four flint-and-stick torches, campfire from a torch and planks, and cheaper ladders']},
+ 'Kitchen crafting kit':{tag:'kitchen-kit',label:'Pack Foundry Kitchen Kit',recipes:['Recipe for bread using 2 wheat','Recipe for beetroot soup using 3 beetroot and bowl','Recipe for pumpkin pie using pumpkin and honey bottle'],summary:['three shapeless recipes: two-wheat bread, three-beetroot soup, and pumpkin pie sweetened with honey']}
+};
+function craftingKit(ed,p,idea){const kit=kits[idea];return recipePack(ed,p,kit.recipes,kit);}
 async function combatView(profile){
  const ui=await hud(profile,'A yellow high-contrast hotbar and dot crosshair',true);
  const swords=smallerSwords(profile,'Smaller swords in first person',true);
  const files={'pack.mcmeta':meta('Pack Foundry combat view',profile.resource_format),...ui,...swords};
  return {file:'combat-view-'+slug(profile.value)+'.zip',kind:'Java resource pack',summary:['smaller first-person swords','high-contrast hotbar','yellow dot crosshair'],data:zip(files)};
 }
-export async function generate(edition,profile,idea,cosmetics){if(cosmetics&&edition==='java'&&profile)return cosmeticMix(profile,cosmetics);if(!profile||!idea.trim()||idea.length>320)throw new Error('Choose a version and enter a short idea.');if(/\b(afk|macros?|x[ -]?ray|esp|bypass|scripts?|cheats?|automation|auto.?click|exploit|server|donut\s*smp)\b/i.test(idea))throw new Error('This builder makes personal packs, not automation, cheats, or server changes.');if(idea==='Starter crafting kit')return craftingKit(edition,profile);if(edition==='bedrock')return /^recipe for /i.test(idea)?bedrockRecipe(profile,idea):bedrock(profile,idea);if(edition!=='java')throw new Error('Choose Java or Bedrock.');if(idea==='Combat view bundle')return combatView(profile);if(/^smaller .* in first person$/i.test(idea))return smallerSwords(profile,idea);return /\b(hud|hotbar|crosshair|reticle)\b/i.test(idea)?hud(profile,idea):recipe(profile,idea);}
+export async function generate(edition,profile,idea,cosmetics,recipes){if(recipes&&profile&&(edition==='java'||edition==='bedrock'))return recipePack(edition,profile,recipes);if(cosmetics&&edition==='java'&&profile)return cosmeticMix(profile,cosmetics);if(!profile||!idea.trim()||idea.length>320)throw new Error('Choose a version and enter a short idea.');if(/\b(afk|macros?|x[ -]?ray|esp|bypass|scripts?|cheats?|automation|auto.?click|exploit|server|donut\s*smp)\b/i.test(idea))throw new Error('This builder makes personal packs, not automation, cheats, or server changes.');if(Object.hasOwn(kits,idea))return craftingKit(edition,profile,idea);if(edition==='bedrock')return /^recipe for /i.test(idea)?recipePack(edition,profile,[idea]):bedrock(profile,idea);if(edition!=='java')throw new Error('Choose Java or Bedrock.');if(idea==='Combat view bundle')return combatView(profile);if(/^smaller .* in first person$/i.test(idea))return smallerSwords(profile,idea);return /\b(hud|hotbar|crosshair|reticle)\b/i.test(idea)?hud(profile,idea):recipePack(edition,profile,[idea]);}
