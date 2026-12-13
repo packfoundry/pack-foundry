@@ -19,6 +19,10 @@ const normalize=s=>s.normalize('NFKC').replace(/[“”]/g,'"').trim().replace(/
 const pvpDefault=/^(?:(?:make|give me|create|build|i want|i need)\s+)?(?:a\s+)?(?:(?:better|easier)\s+)?(?:pvp(?:\s+(?:pack|mod|look))?|combat practice|fight(?:ing)? other players)(?:\s+(?:easier|better))?(?:\s+(?:on|for|in)\s+(?:donut[\s-]*smp|my server|multiplayer|a server))?(?:\s+(?:easier|better))?$/i;
 const donutDefault=/^(?:donut[\s-]*smp(?:\s+pvp)?(?:\s+(?:easier|better))?|(?:help me|i want to)\s+(?:get better at|improve my)\s+(?:donut[\s-]*smp\s+)?(?:pvp|player[ -]versus[ -]player)(?:\s+on\s+donut[\s-]*smp)?)$/i;
 const recipes={bread:'2 wheat',torch:'coal and stick',sugar:'sugar cane'};
+const directRecipe=/^(?:(?:make|create|build|add)\s+)?(?:an?\s+)?(?:shapeless\s+)?(?:crafting\s+)?recipe\s+(?:for|to make)\s+(.+?)\s+(?:from|using|with)\s+(.+)$/i;
+const craftRecipe=/^craft\s+(.+?)\s+(?:from|using|with)\s+(.+)$/i;
+function recipeRequest(text){const m=text.match(directRecipe)||text.match(craftRecipe);return m?`Recipe for ${m[1]} using ${m[2]}`:null;}
+const nextRecipe=/(?:\s*[,;]\s*(?:and\s+)?|\s+and\s+)(?=(?:(?:make|create|build|add)\s+)?(?:an?\s+)?(?:shapeless\s+)?(?:crafting\s+)?recipe\s+(?:for|to make)\b|craft\s+)/i;
 const parts=/(?:\s*,\s*(?:and\s+)?|\s+and\s+)(?=(?:[^"]*"[^"]*")*[^"]*$)/i;
 // Match every clause before composing a single Java resource pack.
 const swordSpec=/^(?:(?:make|create|build|add|give me|give me a pack with|i want)\s+)?(?:(?:a|the|my)\s+)?(?:tiny|small(?:er)?|short(?:er)?|compact)\s+(?:(wooden|stone|iron|gold(?:en)?|diamond|netherite)\s+)?(swords?|(?:held )?items?)(?: in first[- ]person)?$/i;
@@ -54,6 +58,8 @@ function combinedCosmetics(plain){
 function goalIdea(ed,plain){
  const p=plain.toLowerCase().replace(/^i (?:want|need) (?:a way )?to /,'').replace(/^(?:make me (?:a pack|a mod) to |make a (?:pack|mod) to |help me )/,'');
  if(/^(?:make (?:early[- ]game |starter )?crafting (?:easier|more useful)|make a starter crafting kit|simplify early[- ]game crafting)$/.test(p))return build('Starter crafting kit',{defaulted:true});
+ if(/^(?:make (?:a |me a )?(?:camping|camp|cave exploration|mining supplies) (?:kit|pack)|craft (?:camping|mining|cave exploration) supplies more easily|make it easier to craft (?:camping|mining|cave exploration) supplies)$/.test(p))return build('Exploration crafting kit',{defaulted:true});
+ if(/^(?:make (?:a |me a )?(?:food|farming|farm|kitchen) (?:crafting |recipe )?(?:kit|pack)|make (?:farm|food|farming) crafting easier|cook with (?:basic|fewer) ingredients)$/.test(p))return build('Kitchen crafting kit',{defaulted:true});
  const recipes=[[/^(?:make|craft|get) (?:more )?torches (?:more easily|easier|from common items|without coal|with no coal)$/,'Recipe for torch using flint and stick'],[/^(?:make|craft|get) (?:more )?bread (?:more easily|easier|from fewer ingredients)$/,'Recipe for bread using 2 wheat']];
  for(const [re,recipe] of recipes)if(re.test(p))return build(recipe,{defaulted:true});
  if(/^(?:see|find|spot) (?:my )?selected (?:hotbar )?slot (?:better|more easily|easier)$|^(?:make )?(?:my )?(?:selected (?:hotbar )?slot|hotbar) (?:easier to see|more visible|easier to read)$/.test(p))return ed==='java'?build('A yellow high-contrast hotbar',{cosmetic:true,defaulted:true}):no('Hotbar visuals are Java only.');
@@ -98,10 +104,13 @@ export function routeIdea(ed,raw){
  }
  if(rawRecipe.test(intent)){
   if(/\b(?:shaped|smelt|smelting|furnace|brewing)\b/i.test(intent))return no('Only shapeless crafting recipes are supported.');
-  const direct=idea.match(/^(?:(?:make|create|build|add)\s+)?(?:an?\s+)?(?:shapeless\s+)?(?:crafting\s+)?recipe\s+(?:for|to make)\s+(.+?)\s+(?:from|using|with)\s+(.+)$/i);
-  const verb=idea.match(/^craft\s+(.+?)\s+(?:from|using|with)\s+(.+)$/i);
-  const m=direct||verb;
-  if(m)return build(`Recipe for ${m[1]} using ${m[2]}`);
+  const portions=idea.split(nextRecipe);
+  if(portions.length>1){
+   const specs=portions.map(recipeRequest);
+   return specs.length<=6&&specs.every(Boolean)?build('Requested crafting recipes',{recipes:specs}):no('Those recipes cannot be combined as written.');
+  }
+  const request=recipeRequest(idea);
+  if(request)return build(request);
   const base=idea.toLowerCase().match(/^(?:(?:make|create|build|add)\s+)?(?:an?\s+)?(?:shapeless\s+)?(?:crafting\s+)?recipe\s+(?:for|to make)\s+(bread|torch|sugar)$/);
   if(base)return build(`Recipe for ${base[1]} using ${recipes[base[1]]}`,{defaulted:true});
   return no('That crafting recipe cannot be built as written.');
