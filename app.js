@@ -1,5 +1,5 @@
-import { generate } from './pack.js?v=7';
-import { routeIdea } from './ideas.js?v=7';
+import { generate } from './pack.js?v=8';
+import { routeIdea } from './ideas.js?v=8';
 const el=id=>document.getElementById(id);
 const gallery={bedrock:[['Glacier block','A blue decorative block that emits light.','A blue block named Glacier with 12 light','▦'],['Amethyst & gold','A purple gem and a warm glowing lamp.','A purple gem named Amethyst and a gold lamp','◇']],java:[['Clean HUD','A high-contrast hotbar and colored dot crosshair.','A purple high-contrast hotbar and dot crosshair','⊕'],['Apple bread recipe','A shapeless recipe for bread using an apple and sugar.','Recipe for bread using apple and sugar','▤']]};
 let profiles,activeURL,runId=0;
@@ -14,4 +14,4 @@ function cards(){const ed=el('gallery-edition').value; const version=profile(ed,
 el('builder').addEventListener('submit',async e=>{e.preventDefault();if(!profiles)return;reset();const token=runId,ed=el('edition').value,v=profile(ed,'version'),idea=el('idea').value.trim();const route=routeIdea(ed,idea);if(route.type==='guide'){showGuide(route);return;}const status=el('status'),button=el('generate');button.disabled=true;status.textContent='Putting your blocks together…';try{const r=await generate(ed,v,route.idea);if(token!==runId)return;activeURL=blob(r);const a=el('download');a.href=activeURL;a.download=r.file;a.hidden=false;status.textContent='Pack ready! '+r.kind+' for '+v.label+': '+r.summary.join(', ')+'.'+(route.onServer?' Server permission not verified.':route.cosmetic?' Cosmetic only.':'');a.focus();}catch(e){if(token!==runId)return;showGuide({body:e.message});}finally{if(token===runId)button.disabled=false;}});
 el('edition').addEventListener('change',()=>{reset();pick(el('edition').value,'version')});for(const id of ['version','idea'])el(id).addEventListener('input',reset);
 el('gallery-edition').addEventListener('change',()=>{pick(el('gallery-edition').value,'gallery-version');cards()});el('gallery-version').addEventListener('change',cards);
-try{const r=await fetch('./versions.json?v=7');if(!r.ok)throw new Error();profiles=await r.json();pick('bedrock','version');pick('bedrock','gallery-version');cards();el('generate').disabled=false;}catch{el('status').textContent='Version options did not load. Refresh the page and try again.';el('status').dataset.error='';}
+try{const r=await fetch('./versions.json?v=8');if(!r.ok)throw new Error();profiles=await r.json();pick('bedrock','version');pick('bedrock','gallery-version');cards();el('generate').disabled=false;}catch{el('status').textContent='Version options did not load. Refresh the page and try again.';el('status').dataset.error='';}
