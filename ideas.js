@@ -23,14 +23,15 @@ const parts=/(?:\s*,\s*(?:and\s+)?|\s+and\s+)(?=(?:[^"]*"[^"]*")*[^"]*$)/i;
 // Goal matches are anchored so extra or incompatible requirements cannot be discarded.
 function goalIdea(ed,plain){
  const p=plain.toLowerCase().replace(/^i (?:want|need) (?:a way )?to /,'').replace(/^(?:make me (?:a pack|a mod) to |make a (?:pack|mod) to |help me )/,'');
+ if(/^(?:make (?:early[- ]game |starter )?crafting (?:easier|more useful)|make a starter crafting kit|simplify early[- ]game crafting)$/.test(p))return build('Starter crafting kit',{defaulted:true});
  const recipes=[[/^(?:make|craft|get) (?:more )?torches (?:more easily|easier|from common items|without coal|with no coal)$/,'Recipe for torch using flint and stick'],[/^(?:make|craft|get) (?:more )?bread (?:more easily|easier|from fewer ingredients)$/,'Recipe for bread using 2 wheat']];
  for(const [re,recipe] of recipes)if(re.test(p))return build(recipe,{defaulted:true});
  if(/^(?:see|find|spot) (?:my )?selected (?:hotbar )?slot (?:better|more easily|easier)$|^(?:make )?(?:my )?(?:selected (?:hotbar )?slot|hotbar) (?:easier to see|more visible|easier to read)$/.test(p))return ed==='java'?build('A yellow high-contrast hotbar',{cosmetic:true,defaulted:true}):no('Hotbar visuals are Java only.');
  if(/^(?:see|spot) (?:my )?(?:aim point|crosshair|reticle) (?:better|more easily|easier)$|^(?:make )?(?:my )?(?:aim point|crosshair|reticle) (?:easier to see|more visible)$/.test(p))return ed==='java'?build('A green dot crosshair',{cosmetic:true,defaulted:true}):no('Crosshair visuals are Java only.');
  if(/^(?:see more (?:of my screen )?while holding a sword|stop (?:my )?swords? (?:from )?blocking (?:my |the )?(?:screen|view)|make (?:my )?swords? take up less (?:of my screen|space))$/.test(p))return ed==='java'?build('Smaller swords in first person',{cosmetic:true,defaulted:true}):no('Smaller first-person swords are Java only.');
- if(/^(?:light up|brighten|add lighting to) (?:my |the )?(?:base|room|house|build|hallway)$|^(?:make )?(?:my |the )?(?:base|house|room|hallway) (?:brighter|less dark)$/.test(p))return ed==='bedrock'?build('A gold lamp named Beacon with 15 light',{defaulted:true}):no('Custom light blocks are Bedrock only.');
- if(/^(?:decorate|add decoration to|make (?:something to )?decorate) (?:my |the )?(?:garden|base|room|house|build)$/.test(p))return ed==='bedrock'?build('A green decorative block named Mossstone',{defaulted:true}):no('Custom decorative blocks are Bedrock only.');
- if(/^(?:reward (?:a |my )?(?:friend|friends|visitors|players)|make a keepsake for (?:my |a )?friend|mark (?:my |the )?event with a keepsake)$/.test(p))return ed==='bedrock'?build('A gold token named Keepsake',{defaulted:true}):no('Custom decorative tokens are Bedrock only.');
+ if(/^(?:light up|brighten|add lighting to) (?:my |the )?(?:base|room|house|build|hallway)$|^(?:make )?(?:my |the )?(?:base|house|room|hallway) (?:brighter|less dark)$/.test(p))return ed==='bedrock'?build('A gold lamp named Beacon with 15 light, a teal lamp named Tide with 12 light, and a purple lamp named Dusk with 8 light',{defaulted:true}):no('Custom light blocks are Bedrock only.');
+ if(/^(?:decorate|add decoration to|make (?:something to )?decorate) (?:my |the )?(?:garden|base|room|house|build)$/.test(p))return ed==='bedrock'?build('A green decorative block named Mossstone, an orange block named Claybrick, and a gold lamp named Gardenlight with 8 light',{defaulted:true}):no('Custom decorative blocks are Bedrock only.');
+ if(/^(?:reward (?:a |my )?(?:friend|friends|visitors|players)|make a keepsake for (?:my |a )?friend|mark (?:my |the )?event with a keepsake)$/.test(p))return ed==='bedrock'?build('A gold token named Keepsake, a purple charm named Crest, and a green gem named Emblem',{defaulted:true}):no('Custom decorative tokens are Bedrock only.');
  return null;
 }
 export function routeIdea(ed,raw){
@@ -52,7 +53,7 @@ export function routeIdea(ed,raw){
  if((online||play.test(intent))&&hudWords.test(plain)&&plain!==idea){const r=routeIdea(ed,plain);return r.type==='build'?{...r,cosmetic:true,onServer:online}:r;}
  const goal=goalIdea(ed,plain);
  if(goal){if(online&&(!goal.cosmetic||goal.type!=='build'))return no('That request cannot be applied to a server.');return {...goal,onServer:online};}
- if(pvpDefault.test(idea)||donutDefault.test(idea)||/^(?:how do i )?fight other players$/i.test(idea))return ed==='java'?build('Smaller swords in first person',{cosmetic:true,onServer:online,defaulted:true}):no('Bedrock PvP cosmetics are not supported.');
+ if(pvpDefault.test(idea)||donutDefault.test(idea)||/^(?:how do i )?fight other players$/i.test(idea))return ed==='java'?build('Combat view bundle',{cosmetic:true,onServer:online,defaulted:true}):no('Bedrock PvP cosmetics are not supported.');
  if(online||play.test(intent))return no('That gameplay or server request is not supported.');
  if(vague.test(idea)||/^(?:make (?:minecraft|the game) (?:better|cooler|more fun)|i want a mod)$/i.test(idea))return build(ed==='java'?javaDefault:bedrockDefault,{defaulted:true});
  if(ed==='java'&&bedrockWords.test(intent)&&!rawRecipe.test(intent)&&!hudWords.test(intent))return no('Custom blocks, lamps and decorative items are Bedrock only.');
