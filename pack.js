@@ -12,12 +12,38 @@ const col=s=>COLORS[s.toLowerCase().match(new RegExp('\\b('+Object.keys(COLORS).
 const meta=(description,format)=>JSON.stringify({pack:{description,...(format.length===2?{min_format:format,max_format:format}:{pack_format:format[0]})}});
 const json=JSON.stringify;
 function draw(w,h,paint){const c=document.createElement('canvas');c.width=w;c.height=h;paint(c.getContext('2d'),w,h);return new Promise((ok,fail)=>c.toBlob(async b=>{if(!b)return fail(new Error('The browser could not draw the texture.'));ok(new Uint8Array(await b.arrayBuffer()));},'image/png'));}
+const selectionColor=spec=>{
+ const base=COLORS[spec.color]??COLORS.teal;
+ if(!spec.tone)return base;
+ const mix=spec.tone==='dark'?[0,.37]:[255,.52];
+ const rgb=base.slice(1).match(/../g).map(c=>Math.round(parseInt(c,16)*(1-mix[1])+mix[0]*mix[1]));
+ return '#'+rgb.map(c=>c.toString(16).padStart(2,'0')).join('');
+};
+async function hudAssets(cross,bar){
+ const files={},options=[];
+ if(cross)options.push(['crosshair',15,15,g=>{
+  const reach=cross.small?2:4, radius=cross.small?0:1, dark='#182320';
+  if(cross.outlined){g.fillStyle=dark;if(cross.dot)g.fillRect(6-radius,6-radius,3+radius*2,3+radius*2);else{g.fillRect(6-reach,6,3+reach*2,3);g.fillRect(6,6-reach,3,3+reach*2);}}
+  g.fillStyle=selectionColor(cross);
+  if(cross.dot)g.fillRect(7-radius,7-radius,1+radius*2,1+radius*2);
+  else{g.fillRect(7-reach,7,1+reach*2,1);g.fillRect(7,7-reach,1,1+reach*2);}
+ }]);
+ if(bar)options.push(['hotbar',182,22,g=>{g.fillStyle=bar.high?'#0c1310':'#122019b8';g.fillRect(0,0,182,22);g.strokeStyle=bar.outlined?selectionColor(bar):bar.high?'#abc2b0':'#536d59';g.strokeRect(.5,.5,181,21);for(let i=1;i<9;i++)g.strokeRect(i*20+.5,3,.1,16);}],['hotbar_selection',24,23,g=>{g.strokeStyle=selectionColor(bar);g.strokeRect(1.5,1.5,21,20);}]);
+ for(const [name,w,h,fn] of options)files['assets/minecraft/textures/gui/sprites/hud/'+name+'.png']=await draw(w,h,fn);
+ return files;
+}
 async function hud(profile,idea,contentsOnly=false){const cross=/\b(crosshair|reticle|hud)\b/i.test(idea),bar=/\b(hotbar|hud)\b/i.test(idea);if(/\b(scoreboard|menus?|hide|disable|remove|recipe|craft)\b/i.test(idea))throw new Error('Menus and server information are not supported.');const color=col(idea), solid=/\b(?:high[- ]contrast|more contrast|better contrast)\b/i.test(idea);const result={'pack.mcmeta':meta('Pack Foundry cosmetic HUD',profile.resource_format)};
  const options=[];if(cross)options.push(['crosshair',15,15,(g)=>{g.fillStyle='#182320';g.fillRect(5,5,5,5);g.fillStyle=color;if(/\bdot\b/i.test(idea))g.fillRect(6,6,3,3);else{g.fillRect(3,7,9,1);g.fillRect(7,3,1,9)}}]);
  if(bar){options.push(['hotbar',182,22,(g)=>{g.fillStyle=solid?'#0c1310':'#122019b8';g.fillRect(0,0,182,22);g.strokeStyle=solid?'#abc2b0':'#536d59';g.strokeRect(.5,.5,181,21);for(let i=1;i<9;i++)g.fillRect(i*20,3,1,16);for(let i=1;i<9;i++)g.strokeRect(i*20+.5,3,.1,16)}],['hotbar_selection',24,23,(g)=>{g.strokeStyle=color;g.strokeRect(1.5,1.5,21,20)}]);}
  for(const [name,w,h,fn] of options)result['assets/minecraft/textures/gui/sprites/hud/'+name+'.png']=await draw(w,h,fn);
  if(contentsOnly)return Object.fromEntries(Object.entries(result).filter(([name])=>name!=='pack.mcmeta'));
  return {file:'cosmetic-hud-'+slug(profile.value)+'.zip',data:zip(result),kind:'Java resource pack',summary:[cross?'Crosshair':null,bar?'Hotbar and selected-slot outline':null].filter(Boolean)};
+}
+async function cosmeticMix(profile,{cross,bar,tiers}){
+ const assets=await hudAssets(cross,bar);
+ const swords=tiers.length?Object.assign({},...tiers.map(t=>smallerSwords(profile,t?'Smaller '+t+' sword in first person':'Smaller swords in first person',true))):{};
+ const summary=[cross?(cross.small?'Crosshair (small)':'Crosshair'):null,bar?'Hotbar and selected-slot outline':null,tiers.length?(!tiers[0]?'Six vanilla swords, smaller in first person':tiers.map(title).join(' + ')+' sword'+(tiers.length>1?'s':'')+', smaller in first person'):null].filter(Boolean);
+ return {file:(tiers.length?'combat-cosmetics-':'cosmetic-hud-')+slug(profile.value)+'.zip',kind:'Java resource pack',summary,data:zip({'pack.mcmeta':meta('Pack Foundry cosmetic pack',profile.resource_format),...assets,...swords})};
 }
 const ITEMS=['enchanted golden apple','iron ingot','gold ingot','gold block','copper ingot','netherite ingot','amethyst shard','diamond sword','name tag','diamond','saddle','leather','sugar cane','sugar','apple','carrot','bread','wheat','emerald','coal','flint','stick','paper','string','glass','stone','dirt','sand','torch','quartz','obsidian','cobblestone','redstone','egg','bone'];
 function item(s){const str=s.trim().replace(/^an? /,'').replace(/^minecraft:/,'').replaceAll('_',' ');return ITEMS.includes(str)?NS+slug(str):null;}
@@ -81,4 +107,4 @@ async function combatView(profile){
  const files={'pack.mcmeta':meta('Pack Foundry combat view',profile.resource_format),...ui,...swords};
  return {file:'combat-view-'+slug(profile.value)+'.zip',kind:'Java resource pack',summary:['smaller first-person swords','high-contrast hotbar','yellow dot crosshair'],data:zip(files)};
 }
-export async function generate(edition,profile,idea){if(!profile||!idea.trim()||idea.length>320)throw new Error('Choose a version and enter a short idea.');if(/\b(afk|macros?|x[ -]?ray|esp|bypass|scripts?|cheats?|automation|auto.?click|exploit|server|donut\s*smp)\b/i.test(idea))throw new Error('This builder makes personal packs, not automation, cheats, or server changes.');if(idea==='Starter crafting kit')return craftingKit(edition,profile);if(edition==='bedrock')return /^recipe for /i.test(idea)?bedrockRecipe(profile,idea):bedrock(profile,idea);if(edition!=='java')throw new Error('Choose Java or Bedrock.');if(idea==='Combat view bundle')return combatView(profile);if(/^smaller .* in first person$/i.test(idea))return smallerSwords(profile,idea);return /\b(hud|hotbar|crosshair|reticle)\b/i.test(idea)?hud(profile,idea):recipe(profile,idea);}
+export async function generate(edition,profile,idea,cosmetics){if(cosmetics&&edition==='java'&&profile)return cosmeticMix(profile,cosmetics);if(!profile||!idea.trim()||idea.length>320)throw new Error('Choose a version and enter a short idea.');if(/\b(afk|macros?|x[ -]?ray|esp|bypass|scripts?|cheats?|automation|auto.?click|exploit|server|donut\s*smp)\b/i.test(idea))throw new Error('This builder makes personal packs, not automation, cheats, or server changes.');if(idea==='Starter crafting kit')return craftingKit(edition,profile);if(edition==='bedrock')return /^recipe for /i.test(idea)?bedrockRecipe(profile,idea):bedrock(profile,idea);if(edition!=='java')throw new Error('Choose Java or Bedrock.');if(idea==='Combat view bundle')return combatView(profile);if(/^smaller .* in first person$/i.test(idea))return smallerSwords(profile,idea);return /\b(hud|hotbar|crosshair|reticle)\b/i.test(idea)?hud(profile,idea):recipe(profile,idea);}
