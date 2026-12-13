@@ -12,10 +12,11 @@ const col=s=>COLORS[s.toLowerCase().match(new RegExp('\\b('+Object.keys(COLORS).
 const meta=(description,format)=>JSON.stringify({pack:{description,...(format.length===2?{min_format:format,max_format:format}:{pack_format:format[0]})}});
 const json=JSON.stringify;
 function draw(w,h,paint){const c=document.createElement('canvas');c.width=w;c.height=h;paint(c.getContext('2d'),w,h);return new Promise((ok,fail)=>c.toBlob(async b=>{if(!b)return fail(new Error('The browser could not draw the texture.'));ok(new Uint8Array(await b.arrayBuffer()));},'image/png'));}
-async function hud(profile,idea){const cross=/\b(crosshair|reticle|hud)\b/i.test(idea),bar=/\b(hotbar|hud)\b/i.test(idea);if(/\b(scoreboard|menus?|hide|disable|remove|recipe|craft)\b/i.test(idea))throw new Error('Ask for a cosmetic hotbar or crosshair only. This does not edit menus or server information.');const color=col(idea), solid=/\b(?:high[- ]contrast|more contrast|better contrast)\b/i.test(idea);const result={'pack.mcmeta':meta('Pack Foundry cosmetic HUD',profile.resource_format)};
+async function hud(profile,idea,contentsOnly=false){const cross=/\b(crosshair|reticle|hud)\b/i.test(idea),bar=/\b(hotbar|hud)\b/i.test(idea);if(/\b(scoreboard|menus?|hide|disable|remove|recipe|craft)\b/i.test(idea))throw new Error('Ask for a cosmetic hotbar or crosshair only. This does not edit menus or server information.');const color=col(idea), solid=/\b(?:high[- ]contrast|more contrast|better contrast)\b/i.test(idea);const result={'pack.mcmeta':meta('Pack Foundry cosmetic HUD',profile.resource_format)};
  const options=[];if(cross)options.push(['crosshair',15,15,(g)=>{g.fillStyle='#182320';g.fillRect(5,5,5,5);g.fillStyle=color;if(/\bdot\b/i.test(idea))g.fillRect(6,6,3,3);else{g.fillRect(3,7,9,1);g.fillRect(7,3,1,9)}}]);
  if(bar){options.push(['hotbar',182,22,(g)=>{g.fillStyle=solid?'#0c1310':'#122019b8';g.fillRect(0,0,182,22);g.strokeStyle=solid?'#abc2b0':'#536d59';g.strokeRect(.5,.5,181,21);for(let i=1;i<9;i++)g.fillRect(i*20,3,1,16);for(let i=1;i<9;i++)g.strokeRect(i*20+.5,3,.1,16)}],['hotbar_selection',24,23,(g)=>{g.strokeStyle=color;g.strokeRect(1.5,1.5,21,20)}]);}
  for(const [name,w,h,fn] of options)result['assets/minecraft/textures/gui/sprites/hud/'+name+'.png']=await draw(w,h,fn);
+ if(contentsOnly)return Object.fromEntries(Object.entries(result).filter(([name])=>name!=='pack.mcmeta'));
  return {file:'cosmetic-hud-'+slug(profile.value)+'.zip',data:zip(result),kind:'Java resource pack',summary:[cross?'Crosshair':null,bar?'Hotbar and selected-slot outline':null].filter(Boolean)};
 }
 const ITEMS=['enchanted golden apple','iron ingot','gold ingot','gold block','copper ingot','netherite ingot','amethyst shard','diamond sword','name tag','diamond','saddle','leather','sugar cane','sugar','apple','carrot','bread','wheat','emerald','coal','flint','stick','paper','string','glass','stone','dirt','sand','torch','quartz','obsidian','cobblestone','redstone','egg','bone'];
@@ -44,13 +45,33 @@ async function bedrock(profile,idea){const clauses=idea.trim().replace(/[.!?]+$/
 if(isItem)bp['items/'+id+'.json']=json({format_version:'1.21.0','minecraft:item':{description:{identifier:ident,menu_category:{category:'items'}},components:{'minecraft:icon':{texture:key},'minecraft:display_name':{value:name},'minecraft:max_stack_size':64}}});else{bp['blocks/'+id+'.json']=json({format_version:'1.21.0','minecraft:block':{description:{identifier:ident,menu_category:{category:'construction'}},components:{'minecraft:geometry':'minecraft:geometry.full_block','minecraft:material_instances':{'*':{texture:key,render_method:'opaque'}},'minecraft:light_emission':light,'minecraft:destructible_by_mining':{seconds_to_destroy:1}}}});langs.push('tile.'+ident+'.name='+name);}}
 const name=names.join(' + ').slice(0,84),r=manifest(name+' Resources',profile.format,'resources');rp['manifest.json']=json(r);bp['manifest.json']=json(manifest(name+' Behavior',profile.format,'data',[{uuid:r.header.uuid,version:[1,0,0]}]));if(Object.keys(it).length)rp['textures/item_texture.json']=json({resource_pack_name:namespace,texture_name:'atlas.items',texture_data:it});if(Object.keys(bt).length)rp['textures/terrain_texture.json']=json({resource_pack_name:namespace,texture_name:'atlas.terrain',texture_data:bt});if(langs.length){rp['texts/languages.json']=json(['en_US']);rp['texts/en_US.lang']=langs.join('\n')+'\n';}return {file:slug(names[0])+'-'+slug(profile.value)+'.mcaddon',kind:'Bedrock add-on',summary:names,data:zip({'behavior.mcpack':zip(bp),'resources.mcpack':zip(rp)})};}
 const swordTiers=['wooden','stone','iron','golden','diamond','netherite'];
-function smallerSwords(profile,idea){
+function smallerSwords(profile,idea,contentsOnly=false){
  const hit=idea.toLowerCase().match(/^(?:a )?smaller (?:(wooden|stone|iron|golden|diamond|netherite) sword|swords) in first person$/);
  if(!hit)throw new Error('Choose one supported sword material, or all six vanilla swords.');
  const tiers=hit[1]?[hit[1]]:swordTiers;
  const display={firstperson_righthand:{rotation:[0,-90,25],translation:[1.13,3.2,1.13],scale:[.53,.53,.53]},firstperson_lefthand:{rotation:[0,90,-25],translation:[1.13,3.2,1.13],scale:[.53,.53,.53]}};
  const entries={'pack.mcmeta':meta('Pack Foundry: smaller first-person swords',profile.resource_format)};
  for(const tier of tiers){const item=tier+'_sword';entries['assets/minecraft/models/item/'+item+'.json']=json({parent:'minecraft:item/handheld',textures:{layer0:'minecraft:item/'+item},display});}
+ if(contentsOnly)return Object.fromEntries(Object.entries(entries).filter(([name])=>name!=='pack.mcmeta'));
  return {file:'smaller-'+(hit[1]?hit[1]+'-sword':'swords')+'-'+slug(profile.value)+'.zip',data:zip(entries),kind:'Java resource pack',summary:[hit[1]?title(hit[1])+' sword, smaller in first person':'Six vanilla swords, smaller in first person']};
 }
-export async function generate(edition,profile,idea){if(!profile||!idea.trim()||idea.length>320)throw new Error('Choose a version and enter a short idea.');if(/\b(afk|macros?|x[ -]?ray|esp|bypass|scripts?|cheats?|automation|auto.?click|exploit|server|donut\s*smp)\b/i.test(idea))throw new Error('This builder makes personal packs, not automation, cheats, or server changes.');if(edition==='bedrock')return /^recipe for /i.test(idea)?bedrockRecipe(profile,idea):bedrock(profile,idea);if(edition!=='java')throw new Error('Choose Java or Bedrock.');if(/^smaller .* in first person$/i.test(idea))return smallerSwords(profile,idea);return /\b(hud|hotbar|crosshair|reticle)\b/i.test(idea)?hud(profile,idea):recipe(profile,idea);}
+function craftingKit(ed,profile){
+ const recipes=[recipeSpec('Recipe for torch using flint and stick'),recipeSpec('Recipe for bread using 2 wheat'),recipeSpec('Recipe for name tag using paper and string')];
+ const summary=['three shapeless recipes: flint + stick torch, two-wheat bread, paper + string name tag'];
+ if(ed==='java'){
+  const files={'pack.mcmeta':meta('Pack Foundry crafting kit',profile.format)};
+  for(const {out,materials,name} of recipes)files['data/packfoundry/recipe/'+name+'.json']=json({type:'minecraft:crafting_shapeless',category:'misc',ingredients:materials,result:{id:out,count:1}});
+  return {file:'crafting-kit-'+slug(profile.value)+'.zip',kind:'Java data pack',summary,data:zip(files)};
+ }
+ const ns='pf'+crypto.randomUUID().replaceAll('-','').slice(0,8),r=manifest('Pack Foundry Crafting Kit Resources',profile.format,'resources');
+ const b={'manifest.json':json(manifest('Pack Foundry Crafting Kit',profile.format,'data',[{uuid:r.header.uuid,version:[1,0,0]}]))};
+ for(const {out,materials,name} of recipes)b['recipes/'+name+'.json']=json({format_version:'1.21.0','minecraft:recipe_shapeless':{description:{identifier:ns+':'+name},tags:['crafting_table'],ingredients:materials.map(item=>({item})),result:{item:out,count:1},unlock:[{item:materials[0]}]}});
+ return {file:'crafting-kit-'+slug(profile.value)+'.mcaddon',kind:'Bedrock add-on',summary,data:zip({'behavior.mcpack':zip(b),'resources.mcpack':zip({'manifest.json':json(r)})})};
+}
+async function combatView(profile){
+ const ui=await hud(profile,'A yellow high-contrast hotbar and dot crosshair',true);
+ const swords=smallerSwords(profile,'Smaller swords in first person',true);
+ const files={'pack.mcmeta':meta('Pack Foundry combat view',profile.resource_format),...ui,...swords};
+ return {file:'combat-view-'+slug(profile.value)+'.zip',kind:'Java resource pack',summary:['smaller first-person swords','high-contrast hotbar','yellow dot crosshair'],data:zip(files)};
+}
+export async function generate(edition,profile,idea){if(!profile||!idea.trim()||idea.length>320)throw new Error('Choose a version and enter a short idea.');if(/\b(afk|macros?|x[ -]?ray|esp|bypass|scripts?|cheats?|automation|auto.?click|exploit|server|donut\s*smp)\b/i.test(idea))throw new Error('This builder makes personal packs, not automation, cheats, or server changes.');if(idea==='Starter crafting kit')return craftingKit(edition,profile);if(edition==='bedrock')return /^recipe for /i.test(idea)?bedrockRecipe(profile,idea):bedrock(profile,idea);if(edition!=='java')throw new Error('Choose Java or Bedrock.');if(idea==='Combat view bundle')return combatView(profile);if(/^smaller .* in first person$/i.test(idea))return smallerSwords(profile,idea);return /\b(hud|hotbar|crosshair|reticle)\b/i.test(idea)?hud(profile,idea):recipe(profile,idea);}
