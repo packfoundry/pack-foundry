@@ -15,7 +15,7 @@ const no=body=>({type:'guide',body});
 const build=(idea,opts={})=>({type:'build',idea,...opts});
 const javaDefault='A green dot crosshair';
 const bedrockDefault='A teal block named Glowstone with 12 light';
-const normalize=s=>s.normalize('NFKC').replace(/[“”]/g,'"').trim().replace(/\s+/g,' ').replace(/^[Pp]lease\s+/,'').replace(/^(?:can you|could you|would you)\s+/i,'').replace(/^[Pp]lease\s+/,'').replace(/[, ]+please[.!?]*$/i,'').replace(/[.!?]+$/,'').trim();
+const normalize=s=>s.normalize('NFKC').replace(/[“”]/g,'"').trim().replace(/\s+/g,' ').replace(/^[Pp]lease\s+/,'').replace(/^(?:can you|could you|would you)\s+/i,'').replace(/^[Pp]lease\s+/,'').replace(/[, ]+please[.!?]*$/i,'').replace(/[, ]+(?:thanks|thank you|thanks a lot)[.!?]*$/i,'').replace(/[.!?]+$/,'').trim();
 const pvpDefault=/^(?:(?:make|give me|create|build|i want|i need)\s+)?(?:a\s+)?(?:(?:better|easier)\s+)?(?:pvp(?:\s+(?:pack|mod|look))?|combat practice|fight(?:ing)? other players)(?:\s+(?:easier|better))?(?:\s+(?:on|for|in)\s+(?:donut[\s-]*smp|my server|multiplayer|a server))?(?:\s+(?:easier|better))?$/i;
 const donutDefault=/^(?:donut[\s-]*smp(?:\s+pvp)?(?:\s+(?:easier|better))?|(?:help me|i want to)\s+(?:get better at|improve my)\s+(?:donut[\s-]*smp\s+)?(?:pvp|player[ -]versus[ -]player)(?:\s+on\s+donut[\s-]*smp)?)$/i;
 const recipes={bread:'2 wheat',torch:'coal and stick',sugar:'sugar cane'};
@@ -119,8 +119,8 @@ export function routeIdea(ed,raw){
   }
   const request=recipeRequest(idea);
   if(request)return build(request);
-  const base=idea.toLowerCase().match(/^(?:(?:make|create|build|add)\s+)?(?:an?\s+)?(?:shapeless\s+)?(?:crafting\s+)?recipe\s+(?:for|to make)\s+(bread|torch|sugar)$/);
-  if(base)return build(`Recipe for ${base[1]} using ${recipes[base[1]]}`,{defaulted:true});
+  const base=idea.toLowerCase().match(/^(?:(?:make|create|build|add)\s+)?(?:an?\s+)?(?:shapeless\s+)?(?:crafting\s+)?recipe\s+(?:for|to make)\s+(bread|torch|sugar)$/)||idea.toLowerCase().match(/^crafts?\s+(bread|torch|torches|sugar)$/);
+  if(base)return build(`Recipe for ${base[1]==='torches'?'torch':base[1]} using ${recipes[base[1]==='torches'?'torch':base[1]]}`,{defaulted:true});
   return no('That crafting recipe cannot be built as written.');
  }
  if(ed==='bedrock'&&bedrockWords.test(intent)){
