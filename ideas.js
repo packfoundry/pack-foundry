@@ -20,6 +20,36 @@ const pvpDefault=/^(?:(?:make|give me|create|build|i want|i need)\s+)?(?:a\s+)?(
 const donutDefault=/^(?:donut[\s-]*smp(?:\s+pvp)?(?:\s+(?:easier|better))?|(?:help me|i want to)\s+(?:get better at|improve my)\s+(?:donut[\s-]*smp\s+)?(?:pvp|player[ -]versus[ -]player)(?:\s+on\s+donut[\s-]*smp)?)$/i;
 const recipes={bread:'2 wheat',torch:'coal and stick',sugar:'sugar cane'};
 const parts=/(?:\s*,\s*(?:and\s+)?|\s+and\s+)(?=(?:[^"]*"[^"]*")*[^"]*$)/i;
+// Match every clause before composing a single Java resource pack.
+const swordSpec=/^(?:(?:make|create|build|add|give me|give me a pack with|i want)\s+)?(?:(?:a|the|my)\s+)?(?:tiny|small(?:er)?|short(?:er)?|compact)\s+(?:(wooden|stone|iron|gold(?:en)?|diamond|netherite)\s+)?(swords?|(?:held )?items?)(?: in first[- ]person)?$/i;
+const colorWords=colors.split('|');
+const hudAllowed=new Set('a an the my me make give add build create draw change turn to with and both just only cosmetic ui hud hotbar crosshair reticle dot plus high contrast more better cleaner clean brighter darker color colour colored outlined outline selected slot bar like for minecraft java local looks simple small smaller bright please'.split(' ').concat(colorWords));
+function cosmeticPart(text){
+ const lower=text.toLowerCase(), sw=lower.match(swordSpec);
+ if(/\b\d+\b/.test(lower)||/\b(?:or|no|not)\b/.test(lower))return null;
+ if(sw&&!/^items?$/.test(sw[2]))return {type:'sword',tier:sw[1]==='gold'?'golden':sw[1]||''};
+ if(!hudWords.test(lower))return null;
+ const words=lower.replace(/[^a-z ]/g,' ').trim().split(/\s+/);
+ if(words.some(w=>w&&!hudAllowed.has(w)))return null;
+ const mentioned=[...new Set(words.filter(w=>colorWords.includes(w)))];
+ const cross=/\b(?:crosshair|reticle|hud)\b/.test(lower), bar=/\b(?:hotbar|hud)\b/.test(lower);
+ const has=w=>words.includes(w), dot=has('dot'), plus=has('plus'), small=has('small')||has('smaller'), outlined=has('outlined')||has('outline'), high=/\b(?:high[- ]contrast|more contrast|better contrast)\b/.test(lower);
+ const tone=has('darker')?'dark':has('bright')||has('brighter')?'light':null;
+ if(mentioned.length>1||dot&&plus||(!cross&&(small||dot||plus))||(!bar&&(high||has('contrast')||has('selected')||has('slot')||has('bar')))||(has('darker')&&(has('bright')||has('brighter'))))return null;
+ return {type:'hud',cross,bar,color:mentioned[0],dot,small,outlined,high,tone};
+}
+function combinedCosmetics(plain){
+ const input=plain.replace(/^(?:(?:make|create|build|give me|i want) (?:me )?(?:a )?(?:(?:minecraft )?(?:pvp|combat) (?:pack|mod)|(?:java )?(?:pack|mod)) with )/i,'');
+ const clauses=input.replace(/^i (?:want|need) (?:a way )?to /i,'').replace(/^i (?:want|need) /i,'').split(parts);
+ if(clauses.length<2||clauses.length>6)return null;
+ const parsed=clauses.map(cosmeticPart);
+ if(parsed.some(x=>!x))return null;
+ const swordParts=parsed.filter(x=>x.type==='sword'), hudParts=parsed.filter(x=>x.type==='hud');
+ const cross=parsed.filter(x=>x.type==='hud'&&x.cross),bar=parsed.filter(x=>x.type==='hud'&&x.bar);
+ if(!hudParts.length||cross.length>1||bar.length>1)return null;
+ const tiers=swordParts.some(x=>!x.tier)?['']: [...new Set(swordParts.map(x=>x.tier))];
+ return {tiers,cross:cross[0],bar:bar[0]};
+}
 // Goal matches are anchored so extra or incompatible requirements cannot be discarded.
 function goalIdea(ed,plain){
  const p=plain.toLowerCase().replace(/^i (?:want|need) (?:a way )?to /,'').replace(/^(?:make me (?:a pack|a mod) to |make a (?:pack|mod) to |help me )/,'');
@@ -44,26 +74,27 @@ export function routeIdea(ed,raw){
  if(extra.test(intent))return no('That gameplay change is not supported.');
  const online=server.test(intent)||donut.test(intent);
  const plain=online||play.test(intent)?idea.replace(/\s+(?:for|on|in)\s+(?:(?:donut[\s-]*smp|pvp|multiplayer|my server|a server)\s*)+$/i,'').trim():idea;
- const size=plain.toLowerCase().match(/^(?:(?:make|create|build|give me|give me a pack with|i want)\s+)?(?:(?:a|the)\s+)?(?:tiny|small(?:er)?|short(?:er)?|compact)\s+(?:(wooden|stone|iron|gold(?:en)?|diamond|netherite)\s+)?(swords?|(?:held )?items?)(?: in first[- ]person)?$/);
+ const size=plain.toLowerCase().match(swordSpec);
  if(size){
   if(ed!=='java')return no('Smaller first-person swords are Java only.');
   if(/^items?$/.test(size[2])&&!/^tiny items$/i.test(plain))return no('This builder can resize first-person swords, not every item.');
   return build(size[1]?`Smaller ${size[1]==='gold'?'golden':size[1]} sword in first person`:'Smaller swords in first person',{cosmetic:true,onServer:online});
  }
+ const combo=combinedCosmetics(plain);
+ if(combo)return ed==='java'?build('Combined Java cosmetics',{cosmetics:combo,cosmetic:true,onServer:online}):no('Sword and HUD cosmetics are Java only.');
  if((online||play.test(intent))&&hudWords.test(plain)&&plain!==idea){const r=routeIdea(ed,plain);return r.type==='build'?{...r,cosmetic:true,onServer:online}:r;}
  const goal=goalIdea(ed,plain);
  if(goal){if(online&&(!goal.cosmetic||goal.type!=='build'))return no('That request cannot be applied to a server.');return {...goal,onServer:online};}
- if(pvpDefault.test(idea)||donutDefault.test(idea)||/^(?:how do i )?fight other players$/i.test(idea))return ed==='java'?build('Combat view bundle',{cosmetic:true,onServer:online,defaulted:true}):no('Bedrock PvP cosmetics are not supported.');
+ if(pvpDefault.test(idea)||donutDefault.test(idea)||/^(?:(?:make|give me|build) (?:a )?(?:combat visibility pack|minecraft pvp easier)|improve visibility when fighting|(?:how do i )?fight other players)$/i.test(idea))return ed==='java'?build('Combat view bundle',{cosmetic:true,onServer:online,defaulted:true}):no('Bedrock PvP cosmetics are not supported.');
  if(online||play.test(intent))return no('That gameplay or server request is not supported.');
  if(vague.test(idea)||/^(?:make (?:minecraft|the game) (?:better|cooler|more fun)|i want a mod)$/i.test(idea))return build(ed==='java'?javaDefault:bedrockDefault,{defaulted:true});
  if(ed==='java'&&bedrockWords.test(intent)&&!rawRecipe.test(intent)&&!hudWords.test(intent))return no('Custom blocks, lamps and decorative items are Bedrock only.');
  if(ed==='bedrock'&&hudWords.test(intent))return no('Crosshair and hotbar packs are Java only.');
  if(ed==='java'&&hudWords.test(intent)){
-  const words=idea.toLowerCase().replace(/[^a-z ]/g,' ').split(/\s+/);
-  const allowed=new Set('a an the my me make give add build create draw change turn to with and both just only cosmetic ui hud hotbar crosshair reticle dot plus high contrast more better cleaner clean brighter darker color colour colored outlined outline selected slot bar like for minecraft java local looks simple small bright please'.split(' ').concat(colors.split('|')));
-  const mentioned=new Set(words.filter(x=>colors.split('|').includes(x)));
-  if(rawRecipe.test(intent)||/\bor\b/i.test(intent)||/\bdot\b.*\bplus\b|\bplus\b.*\bdot\b/i.test(intent)||mentioned.size>1||words.some(w=>w&&!allowed.has(w)))return no('Only cosmetic hotbar and crosshair changes are supported in this pack.');
-  return build(idea);
+  if (/\b\d+\b/.test(idea))return no('An exact cosmetic size is not supported.');
+  const parsed=cosmeticPart(idea.replace(/^i (?:want|need) /i,''));
+  if(parsed?.type!=='hud')return no('Only cosmetic hotbar and crosshair changes are supported in this pack.');
+  return build('Selected Java cosmetics',{cosmetics:{tiers:[],cross:parsed.cross?parsed:undefined,bar:parsed.bar?parsed:undefined}});
  }
  if(rawRecipe.test(intent)){
   if(/\b(?:shaped|smelt|smelting|furnace|brewing)\b/i.test(intent))return no('Only shapeless crafting recipes are supported.');
