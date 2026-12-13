@@ -18,7 +18,7 @@ async function hud(profile,idea){const cross=/\b(crosshair|reticle|hud)\b/i.test
  for(const [name,w,h,fn] of options)result['assets/minecraft/textures/gui/sprites/hud/'+name+'.png']=await draw(w,h,fn);
  return {file:'cosmetic-hud-'+slug(profile.value)+'.zip',data:zip(result),kind:'Java resource pack',summary:[cross?'Crosshair':null,bar?'Hotbar and selected-slot outline':null].filter(Boolean)};
 }
-const ITEMS=['enchanted golden apple','iron ingot','gold ingot','gold block','copper ingot','netherite ingot','amethyst shard','diamond sword','name tag','diamond','saddle','leather','sugar cane','sugar','apple','carrot','bread','wheat','emerald','coal','stick','paper','string','glass','stone','dirt','sand','torch','quartz','obsidian','cobblestone','redstone','egg','bone'];
+const ITEMS=['enchanted golden apple','iron ingot','gold ingot','gold block','copper ingot','netherite ingot','amethyst shard','diamond sword','name tag','diamond','saddle','leather','sugar cane','sugar','apple','carrot','bread','wheat','emerald','coal','flint','stick','paper','string','glass','stone','dirt','sand','torch','quartz','obsidian','cobblestone','redstone','egg','bone'];
 function item(s){const str=s.trim().replace(/^an? /,'').replace(/^minecraft:/,'').replaceAll('_',' ');return ITEMS.includes(str)?NS+slug(str):null;}
 function recipeSpec(idea){
  const spec=idea.toLowerCase().trim().replace(/[.!?]+$/,'').match(/^(?:make |add )?(?:a )?(?:crafting )?recipe for (.+?) (?:from|using|with) (.+)$/);
