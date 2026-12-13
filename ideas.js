@@ -27,7 +27,7 @@ const parts=/(?:\s*,\s*(?:and\s+)?|\s+and\s+)(?=(?:[^"]*"[^"]*")*[^"]*$)/i;
 // Match every clause before composing a single Java resource pack.
 const swordSpec=/^(?:(?:make|create|build|add|give me|give me a pack with|i want)\s+)?(?:(?:a|the|my)\s+)?(?:tiny|small(?:er)?|short(?:er)?|compact)\s+(?:(wooden|stone|iron|gold(?:en)?|diamond|netherite)\s+)?(swords?|(?:held )?items?)(?: in first[- ]person)?$/i;
 const colorWords=colors.split('|');
-const hudAllowed=new Set('a an the my me make give add build create draw change turn to with and both just only cosmetic ui hud hotbar crosshair reticle dot plus high contrast more better cleaner clean brighter darker color colour colored outlined outline selected slot bar like for minecraft java local looks simple small smaller bright please'.split(' ').concat(colorWords));
+const hudAllowed=new Set('a an the my me make give add build create draw change turn to with and both just only cosmetic ui hud hotbar crosshair reticle dot plus high contrast more better cleaner clean brighter darker color colour colored outlined outline selected slot bar like for minecraft java local looks simple small smaller bright please hollow big bigger large larger thick thicker bold'.split(' ').concat(colorWords));
 function cosmeticPart(text){
  const lower=text.toLowerCase(), sw=lower.match(swordSpec);
  if(/\b\d+\b/.test(lower)||/\b(?:or|no|not)\b/.test(lower))return null;
@@ -37,10 +37,10 @@ function cosmeticPart(text){
  if(words.some(w=>w&&!hudAllowed.has(w)))return null;
  const mentioned=[...new Set(words.filter(w=>colorWords.includes(w)))];
  const cross=/\b(?:crosshair|reticle|hud)\b/.test(lower), bar=/\b(?:hotbar|hud)\b/.test(lower);
- const has=w=>words.includes(w), dot=has('dot'), plus=has('plus'), small=has('small')||has('smaller'), outlined=has('outlined')||has('outline'), high=/\b(?:high[- ]contrast|more contrast|better contrast)\b/.test(lower);
+ const has=w=>words.includes(w), dot=has('dot'), plus=has('plus'), small=has('small')||has('smaller'), big=has('big')||has('bigger')||has('large')||has('larger'), thick=has('thick')||has('thicker')||has('bold'), hollow=has('hollow'), outlined=has('outlined')||has('outline'), high=/\b(?:high[- ]contrast|more contrast|better contrast)\b/.test(lower);
  const tone=has('darker')?'dark':has('bright')||has('brighter')?'light':null;
- if(mentioned.length>1||dot&&plus||(!cross&&(small||dot||plus))||(!bar&&(high||has('contrast')||has('selected')||has('slot')||has('bar')))||(has('darker')&&(has('bright')||has('brighter'))))return null;
- return {type:'hud',cross,bar,color:mentioned[0],dot,small,outlined,high,tone};
+ if(mentioned.length>1||dot&&plus||dot&&hollow||big&&small||(!cross&&(small||dot||plus||hollow||big||thick))||(!bar&&(high||has('contrast')||has('selected')||has('slot')||has('bar')))||(has('darker')&&(has('bright')||has('brighter'))))return null;
+ return {type:'hud',cross,bar,color:mentioned[0],dot,small,big,thick,hollow,outlined,high,tone};
 }
 function combinedCosmetics(plain){
  const input=plain.replace(/^(?:(?:make|create|build|give me|i want) (?:me )?(?:a )?(?:(?:minecraft )?(?:pvp|combat) (?:pack|mod)|(?:java )?(?:pack|mod)) with )/i,'');
@@ -104,8 +104,10 @@ export function routeIdea(ed,raw){
  if(ed==='bedrock'&&hudWords.test(intent))return no('Crosshair and hotbar packs are Java only.');
  if(ed==='java'&&hudWords.test(intent)){
   if (/\b\d+\b/.test(idea))return no('An exact cosmetic size is not supported.');
+  if(/\b(?:blink(?:ing)?|animated|animation|flash(?:ing)?|pulse|pulsing|rainbow|color[- ]cycl\w*)\b/i.test(idea))return no('Animated crosshairs are not supported; this builder makes static textures.');
+  if(/\b(?:hide|hiding|hidden|remove|removing|disable|disabled|invisible|transparent)\b/i.test(idea))return no('Hiding interface elements is not supported.');
   const parsed=cosmeticPart(idea.replace(/^i (?:want|need) /i,''));
-  if(parsed?.type!=='hud')return no('Only cosmetic hotbar and crosshair changes are supported in this pack.');
+  if(parsed?.type!=='hud')return no('That crosshair or hotbar style is not supported. Try one color, a dot, small, big, thick, hollow, or outlined style, or high contrast.');
   return build('Selected Java cosmetics',{cosmetics:{tiers:[],cross:parsed.cross?parsed:undefined,bar:parsed.bar?parsed:undefined}});
  }
  if(rawRecipe.test(intent)){
